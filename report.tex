@@ -1,0 +1,626 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+\usepackage{geometry}
+\geometry{
+    left=3cm,
+    right=2.5cm,
+    top=2.5cm,
+    bottom=2.5cm
+}
+
+\usepackage{setspace}
+\onehalfspacing
+\raggedbottom
+
+
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{5}
+\renewcommand{\topfraction}{0.92}
+\renewcommand{\bottomfraction}{0.50}
+\renewcommand{\textfraction}{0.06}
+\renewcommand{\floatpagefraction}{0.70}
+
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{parskip}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{microtype}
+\usepackage{needspace}
+\usepackage{placeins}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{chngcntr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{hyperref}
+
+
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue,
+    citecolor=black,
+    bookmarksnumbered=true
+}
+
+
+\counterwithout{figure}{chapter}
+\counterwithout{table}{chapter}
+
+\renewcommand{\arraystretch}{1.2}
+
+
+\renewcommand{\tabularxcolumn}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\renewcommand{\bibname}{References}
+
+
+\begin{document}
+
+% ============================================================
+% COVER PAGE (taken from page1)
+% ============================================================
+
+\hypersetup{pageanchor=false}
+
+\begin{titlepage}
+
+\pagenumbering{gobble}
+\centering
+
+\vspace*{0.5cm}
+
+% University logo
+\begin{minipage}[c]{0.25\textwidth}
+    \raggedright
+    \IfFileExists{figures/University Kasdi Merbah Ouargla.jpeg}{%
+        \includegraphics[width=\textwidth]{figures/University Kasdi Merbah Ouargla.jpeg}%
+    }{}
+\end{minipage}%
+\hfill
+
+\begin{minipage}[c]{0.45\textwidth}
+    \centering
+    {\large\bfseries University Kasdi Merbah Ouargla}\\[6pt]
+    {\large\bfseries Faculty of Information and Communication Technologies}\\[6pt]
+    {\large\bfseries Department of Computer Science and Information Technology}
+\end{minipage}%
+\hfill
+
+\begin{minipage}[c]{0.25\textwidth}
+    \raggedleft
+    \IfFileExists{figures/Faculty.jpeg}{%
+        \includegraphics[width=\textwidth]{figures/Faculty.jpeg}%
+    }{}
+\end{minipage}
+
+\vspace{1cm}
+
+\rule{\textwidth}{1.5pt}
+
+\vspace{1.6cm}
+
+
+{\LARGE\bfseries
+Federated Learning:\\[10pt]
+Principles, Architectures, Algorithms, and Applications
+}
+
+\vspace{1.8cm}
+
+
+{\large\bfseries Project Members:}\\[12pt]
+
+{\large Aoun Abdelmouaiz}\\[6pt]
+{\large Kama Mohamed Ridha}
+
+\vspace{1.4cm}
+
+
+{\large\bfseries Supervisor:}\\[12pt]
+
+{\large Pr. BENKADDOUR MOHAMMED KAMEL}
+
+\vfill
+
+\rule{\textwidth}{1.5pt}
+
+\vspace{0.5cm}
+
+{\large Academic Year 2026--2027}
+
+\end{titlepage}
+
+
+\pagenumbering{roman}
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Federated Learning (FL) has emerged as a transformative paradigm in distributed machine
+learning, enabling multiple parties to collaboratively train models without centralizing raw
+data. Since its formalization by Google researchers in 2016, FL has evolved from a simple
+server--client averaging protocol into a multifaceted field spanning optimization theory,
+privacy engineering, systems design, and domain-specific applications. This report provides a
+structured synthesis of the FL landscape, organized around three foundational axes: data
+partitioning architectures (horizontal, vertical, and transfer), synchronization and
+aggregation mechanisms, and the trilemma of privacy, utility, and efficiency. We examine the
+defining challenge of statistical heterogeneity (non-IID data) and survey the spectrum of
+responses---from robust aggregation to personalized federated learning. Security and privacy
+are analyzed through the lens of threat models and defense mechanisms, including differential
+privacy, secure aggregation, and anomaly detection. The report concludes with a critical
+assessment of benchmarking practice, the theory--practice gap, and the governance questions
+raised by deployment in sensitive domains. Throughout, we emphasize the
+persistent gap between theoretical guarantees and production realities, arguing that the
+field's next maturation phase must prioritize standardized benchmarking, auditable privacy
+accounting, and governance frameworks commensurate with FL's deployment in sensitive domains.
+
+\begingroup
+\setlength{\parskip}{0pt}
+\tableofcontents
+
+\listoffigures
+
+\listoftables
+\endgroup
+
+\clearpage
+\pagenumbering{arabic}
+
+
+\chapter{Introduction}
+\label{ch:intro}
+
+The conventional architecture of machine learning assumes a luxury that increasingly cannot be
+afforded: the aggregation of raw data into a central repository. This assumption collides with
+regulatory regimes (GDPR, HIPAA), commercial incentives to protect proprietary data, and the
+sheer bandwidth costs of transmitting massive datasets from edge devices. Federated Learning
+inverts the model: instead of bringing data to computation, it brings computation to data. A
+central server (or, in decentralized variants, a peer network) coordinates clients who train
+locally and share only model updates---gradients or weights---which are aggregated to form a
+global model.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    font=\small,
+    client/.style={draw, rounded corners=2pt, minimum width=1.8cm,
+                   minimum height=0.6cm, fill=blue!8, align=center},
+    server/.style={draw, rounded corners=3pt, minimum width=2.1cm,
+                   minimum height=0.85cm, fill=orange!18, align=center},
+    model/.style={draw, rounded corners=2pt, minimum width=2.1cm,
+                  minimum height=0.6cm, fill=green!12, align=center},
+    arr/.style={-{Latex[length=2mm]}, thick, gray!70!black}
+]
+
+\node[font=\bfseries] at (1.9,4.35) {Centralized learning};
+\node[client] (a1) at (0,3.15) {Client 1};
+\node[client] (a2) at (0,2.25) {Client 2};
+\node[client] (a3) at (0,1.35) {Client 3};
+\node[server] (as) at (3.3,2.25) {Server};
+\node[model]  (am) at (3.3,0.35) {Global model};
+\draw[arr] (a1.east) -- (as.west);
+\draw[arr] (a2.east) -- (as.west);
+\draw[arr] (a3.east) -- (as.west);
+\draw[arr] (as) -- (am);
+\node[font=\scriptsize, text=red!60!black, align=center] at (1.9,-0.55)
+    {Raw data leaves the device};
+
+\node[font=\bfseries] at (7.5,4.35) {Federated learning};
+\node[client] (b1) at (5.6,3.15) {Client 1};
+\node[client] (b2) at (5.6,2.25) {Client 2};
+\node[client] (b3) at (5.6,1.35) {Client 3};
+\node[server] (bs) at (8.9,2.25) {Server};
+\node[model]  (bm) at (8.9,0.35) {Global model};
+\draw[arr] (b1.east) -- (bs.west);
+\draw[arr] (b2.east) -- (bs.west);
+\draw[arr] (b3.east) -- (bs.west);
+\draw[arr] (bs) -- (bm);
+\node[font=\scriptsize, text=green!35!black, align=center] at (7.5,-0.55)
+    {Raw data stays on the device};
+\end{tikzpicture}
+\caption[Centralized vs.\ federated architectures]{Centralized versus federated learning architectures. In centralized training all
+samples are moved to the server; in federated learning only model updates leave the client.}
+\label{fig:central-vs-fed}
+\end{figure}
+
+The term was coined by Google researchers in 2016, motivated by the practical problem of
+improving keyboard prediction on mobile devices without uploading users' typing histories
+\cite{mcmahan2017}. The original formulation, Federated Averaging (FedAvg), was elegantly
+simple: sample a subset of clients, have each perform local stochastic gradient descent, and
+average their resulting model parameters. This simplicity belied the profundity of the shift.
+As Kairouz et al.\ later articulated, FL is not merely distributed training with a privacy
+wrapper; it is a distinct learning setting characterized by \textbf{statistical heterogeneity}
+(client data distributions differ), \textbf{system heterogeneity} (client compute and
+communication capabilities vary), \textbf{limited client availability} (participation is
+sporadic and unreliable), and \textbf{adversarial uncertainty} (the server may be curious,
+clients may be malicious) \cite{kairouz2021}.
+
+The field has since undergone explosive growth. A 2026 survey by Nguyen et al.\ notes that FL
+research now spans five major themes: optimization techniques, privacy-preserving strategies,
+data heterogeneity management, personalization approaches, and adversarial robustness
+\cite{nguyen2026}; complementary surveys survey the privacy and personalization dimensions
+\cite{survey2026}. Yet this proliferation has produced a fragmented literature where advances
+in one subfield---say, a new aggregation rule robust to Byzantine clients---are rarely
+evaluated against the communication constraints that dominate another subfield.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/publications-clean.png}
+\caption[Growth of FL publications (2019--2023)]{Growth of federated learning publications (2019--2023) in major bibliographic
+databases (Springer, Wiley, IEEE, Science Direct). The number of articles per year increases
+sharply, with an IEEE-dominated peak in 2022.}
+\label{fig:publications}
+\end{figure}
+
+The present report responds to this fragmentation by organizing the FL landscape around a
+small set of cross-cutting tensions: between \textbf{aggregation and alignment}, between
+\textbf{global generalization and local personalization}, and between \textbf{privacy
+guarantees and practical utility}.
+
+
+\chapter{Foundations: Protocol, Taxonomy, and the Non-IID Problem}
+\label{ch:foundations}
+
+\section{The Canonical FL Protocol}
+\label{sec:protocol}
+
+The standard federated learning setting involves a set of \(K\) clients, each holding a local
+dataset \(\mathcal{D}_k\) with \(n_k\) samples, and a central server. The objective is to
+minimize:
+\begin{equation}
+f(\mathbf{w}) = \sum_{k=1}^{K} \frac{n_k}{n} F_k(\mathbf{w}),
+\qquad \text{where} \qquad
+F_k(\mathbf{w}) = \frac{1}{n_k} \sum_{i \in \mathcal{D}_k}
+\ell(\mathbf{w}; \mathbf{x}_i, y_i).
+\end{equation}
+
+The FedAvg algorithm proceeds in communication rounds. At round \(t\), the server samples a
+subset \(S_t\) of clients, transmits the current global model \(\mathbf{w}^t\), and each
+selected client performs \(E\) local epochs of SGD, producing \(\mathbf{w}_k^{t+1}\). The
+server then aggregates:
+\begin{equation}
+\mathbf{w}^{t+1} = \sum_{k \in S_t} \frac{n_k}{\sum_{j \in S_t} n_j}\,
+\mathbf{w}_k^{t+1}.
+\end{equation}
+This process repeats until convergence or a communication budget is exhausted.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fedavg-clean.png}
+\caption[FedAvg algorithm illustration]{Illustration of the Federated Averaging (FedAvg) algorithm. The server broadcasts
+the global model \(\theta_t\) to the selected clients, which train locally and return their
+updates \(\theta^{k}_{t+1}\); the server then aggregates them into
+\(\theta_{t+1} = \sum_{k=1}^{K} \frac{n_k}{n}\,\theta^{k}_{t+1}\).}
+\label{fig:fedavg}
+\end{figure}
+
+The elegance of FedAvg lies in its reduction of communication rounds relative to naive
+distributed SGD: local computation amortizes the cost of parameter transmission. However, as
+subsequent analysis revealed, FedAvg's convergence guarantees degrade under non-IID data, and
+its implicit bias toward client objectives proportional to local dataset size can produce
+models that systematically underperform for minority clients.
+
+\section{A Taxonomy of Data Partitioning}
+\label{sec:taxonomy}
+
+FL scenarios are conventionally categorized by how data is distributed across clients
+\cite{yang2019}:
+
+\noindent\textbf{Horizontal Federated Learning (HFL)} applies when clients share the same
+feature space but hold different samples. The mobile keyboard prediction scenario is
+horizontal: each user has the same features (keystroke patterns) but different typing
+histories. Most FL research assumes HFL.
+
+\noindent\textbf{Vertical Federated Learning (VFL)} applies when clients hold different
+features for the same set of entities. A bank and an e-commerce platform may both serve
+overlapping customers but possess disjoint feature sets (financial history versus purchase
+behavior). VFL enables collaborative learning without feature sharing, but introduces
+challenges of entity alignment and communication overhead from exchanging intermediate
+representations.
+
+\noindent\textbf{Federated Transfer Learning (FTL)} applies when clients differ in both
+samples and features, requiring transfer learning techniques to bridge heterogeneous domains.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.50\textwidth]{figures/taxonomy-clean.png}
+\caption[Taxonomy of FL approaches]{Taxonomy of federated learning approaches. The classification follows three
+criteria: data partitioning (horizontal, vertical, transfer), degree of federation
+(cross-silo, cross-device), and network topology (centralized, peer-to-peer).}
+\label{fig:taxonomy}
+\end{figure}
+
+Beyond data partitioning, the taxonomy in Figure~\ref{fig:taxonomy} adds two axes that shape
+the engineering of a deployment. The \emph{degree of federation} separates cross-silo settings
+(a few reliable institutional clients, e.g.\ hospitals) from cross-device settings (millions
+of unreliable edge devices). The \emph{network topology} separates the canonical centralized
+architecture from peer-to-peer variants.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of FL data partitioning paradigms.}
+\label{tab:partitioning}
+\small
+\begin{tabularx}{\textwidth}{@{}lXXX@{}}
+\toprule
+\textbf{Dimension} & \textbf{Horizontal FL (HFL)} & \textbf{Vertical FL (VFL)} &
+\textbf{Federated Transfer (FTL)} \\
+\midrule
+Feature space & Shared & Disjoint & Disjoint \\
+Sample space & Disjoint & Shared (aligned entities) & Disjoint \\
+Typical example & Mobile keyboards, hospitals & Bank + e-commerce & Cross-domain imaging \\
+Aggregation unit & Full model weights & Intermediate representations & Transferable layers \\
+Entity alignment & Not required & \textbf{Critical} & Partial \\
+Communication cost & Model-sized & Representation-sized & Layer-sized \\
+Maturity & High (production) & Medium (research) & Low (early) \\
+Standard algorithm & FedAvg & SplitNN / SecureBoost & Fine-tuning + FedAvg \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+This taxonomy is not merely descriptive; it determines which algorithms, privacy mechanisms,
+and communication protocols are applicable. VFL, for instance, cannot use standard FedAvg because clients do not possess complete models
+to average.
+
+\section{Non-IID Data as the Defining Challenge}
+\label{sec:noniid}
+
+The canonical FL assumption---that client data distributions are independent and identically
+distributed---is almost never satisfied in practice. A smartphone user's typing style differs
+from another's; a hospital's patient population differs from another's. This heterogeneity
+manifests in multiple forms: \textbf{covariate shift} (same \(P(y\mid x)\) but different
+\(P(x)\)), \textbf{label shift} (different \(P(y)\)), \textbf{concept shift} (different
+\(P(y\mid x)\)), and \textbf{quantity skew} (varying \(n_k\)).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+
+\definecolor{c0}{RGB}{70,110,180}
+\definecolor{c1}{RGB}{235,140,60}
+\definecolor{c2}{RGB}{95,175,95}
+\definecolor{c3}{RGB}{190,80,80}
+
+
+\node[font=\bfseries\small] at (2.0,3.35) {IID (ideal)};
+\foreach \r in {0,...,3}{
+    \node[anchor=east] at (0.95,{2.75-\r*0.34}) {C\r};
+    \foreach \cl [count=\c from 0] in {0,1,2,3,0,1,2,3}{
+        \fill[c\cl] ({1.05+\c*0.24},{2.62-\r*0.34}) rectangle ++(0.22,0.22);
+    }
+}
+\node[font=\scriptsize] at (2.0,1.15) {each client balanced};
+
+
+\node[font=\bfseries\small] at (7.0,3.35) {Non-IID label skew (realistic)};
+\foreach \r in {0,...,3}{
+    \node[anchor=east] at (5.95,{2.75-\r*0.34}) {C\r};
+}
+\foreach \cl [count=\c from 0] in {0,0,0,0,1,1,1,1}{
+    \fill[c\cl] ({6.05+\c*0.24},2.62) rectangle ++(0.22,0.22);
+}
+\foreach \cl [count=\c from 0] in {2,2,2,2,3,3,3,3}{
+    \fill[c\cl] ({6.05+\c*0.24},2.28) rectangle ++(0.22,0.22);
+}
+\foreach \cl [count=\c from 0] in {0,0,3,3,3,3,0,0}{
+    \fill[c\cl] ({6.05+\c*0.24},1.94) rectangle ++(0.22,0.22);
+}
+\foreach \cl [count=\c from 0] in {2,2,2,2,2,2,2,2}{
+    \fill[c\cl] ({6.05+\c*0.24},1.60) rectangle ++(0.22,0.22);
+}
+\node[font=\scriptsize] at (7.0,1.15) {each client sees only a few classes};
+
+
+\foreach \cl/\lbl in {0/class 0,1/class 1,2/class 2,3/class 3}{
+    \fill[c\cl] ({4.15+\cl*1.55},0.35) rectangle ++(0.20,0.20);
+    \node[anchor=west] at ({4.39+\cl*1.55},0.45) {\lbl};
+}
+\node[font=\scriptsize\itshape, align=center] at (4.2,0.0)
+    {Conflict between local gradients produces \emph{client drift}.};
+\end{tikzpicture}
+\caption[Non-IID data distributions]{Illustration of IID versus non-IID label distributions across clients. In the
+non-IID case, local objectives point in conflicting directions.}
+\label{fig:noniid}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Types of non-IID heterogeneity and their convergence impact (adapted from
+\cite{nguyen2026}).}
+\label{tab:noniid}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{4.2cm}@{}}
+\toprule
+\textbf{Heterogeneity type} & \textbf{Formal description} &
+\textbf{Impact on convergence} & \textbf{Mitigation strategy} \\
+\midrule
+Label distribution skew & \(P_k(y) \neq P_j(y)\) & \textbf{Strong} &
+FedProx, SCAFFOLD, personalization \\
+Feature distribution skew & \(P_k(x) \neq P_j(x)\) & \textbf{Strong} &
+Normalization layers, alignment \\
+Quantity skew & \(n_k \gg n_j\) & Medium & Reweighting, client sampling \\
+Concept shift & \(P_k(y\mid x) \neq P_j(y\mid x)\) & Light--Medium &
+Meta-learning, local fine-tuning \\
+Temporal drift & \(P_k^{(t)} \neq P_k^{(t+1)}\) & Variable &
+Continual FL, replay buffers \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The implications are significant. A model that achieves 99\% accuracy on a benchmark with
+artificially partitioned IID data may fail catastrophically on a real deployment where a
+minority of clients have systematically different data. The field's reliance on such
+benchmarks has, until recently, obscured the severity of the heterogeneity problem.
+
+
+\chapter{Optimization and Aggregation: Beyond FedAvg}
+\label{ch:optimization}
+
+\section{Convergence Under Heterogeneity}
+\label{sec:convergence}
+
+FedAvg's convergence under non-IID data has been the subject of extensive theoretical analysis.
+The core issue is \textbf{client drift}: local updates optimized on heterogeneous distributions
+diverge from the global objective, and averaging these divergent updates produces a model that
+may be worse than any individual client's local optimum.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small, scale=0.95]
+
+\draw[gray!35, thick] (0,0) ellipse (3.3 and 1.9);
+\draw[gray!50, thick] (0,0) ellipse (2.2 and 1.25);
+\draw[gray!65, thick] (0,0) ellipse (1.1 and 0.6);
+
+
+\fill (0,0) circle (2.4pt);
+\node[above right] at (0,0) {global optimum $\mathbf{w}^{*}$};
+\fill[blue!70!black] (-2.75,-0.9) circle (2.4pt);
+\node[below, blue!70!black] at (-2.75,-0.9) {local optimum $k_1$};
+\fill[blue!70!black] (2.75,-0.9) circle (2.4pt);
+\node[below, blue!70!black] at (2.75,-0.9) {local optimum $k_2$};
+
+
+\draw[-{Latex[length=2mm]}, thick, blue!60!black]
+    (-2.75,-0.9) to[bend right=12] (-0.75,-0.15);
+\draw[-{Latex[length=2mm]}, thick, blue!60!black]
+    (2.75,-0.9) to[bend left=12] (0.75,-0.15);
+
+
+\fill[red!75!black] (0,-0.4) circle (2.4pt);
+\draw[-{Latex[length=2mm]}, thick, red!75!black] (0,0) -- (0,-0.36);
+\node[below, red!75!black] at (0,-0.46) {biased average};
+
+\node[font=\scriptsize, align=center, text width=13.5cm] at (0,-2.55)
+    {Each client drifts toward its own optimum; the average of drifted updates is not the
+     update toward the global optimum.};
+\node[font=\scriptsize, align=center] at (0,-3.3)
+    {Drift magnitude $\propto$ heterogeneity $\times$ local epochs $E$.};
+\end{tikzpicture}
+\caption[Client drift under heterogeneity]{Client drift in FedAvg under heterogeneous data. The weighted average of divergent
+local updates is biased away from the global optimum.}
+\label{fig:drift}
+\end{figure}
+
+Several algorithmic responses have emerged. \textbf{FedProx} adds a proximal term to the local
+objective, penalizing deviation from the global model:
+\(F_k(\mathbf{w}) + \frac{\mu}{2}\lVert \mathbf{w} - \mathbf{w}^t \rVert^2\).
+\textbf{SCAFFOLD} introduces control variates to correct for the drift, using variance
+reduction techniques.
+
+\begin{table}[htbp]
+\centering
+\caption{FedAvg variants and their convergence properties.}
+\label{tab:variants}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.5cm}@{}}
+\toprule
+\textbf{Algorithm} & \textbf{Key idea} & \textbf{Extra state} &
+\textbf{Convergence under non-IID} & \textbf{Comm.\ cost} \\
+\midrule
+\textbf{FedAvg} & Weighted average of local models & None & Degrades with \(E\) & Low \\
+\textbf{FedProx} & Proximal term \(\frac{\mu}{2}\lVert w-w^t\rVert^2\) & None &
+Improved, tunable \(\mu\) & Low \\
+\textbf{SCAFFOLD} & Control variates (variance reduction) & Per-client \(c_k\), server \(c\) &
+Strong (drift corrected) & \(2\times\) (control variates) \\
+\textbf{FedNova} & Normalize by number of local steps & None & Improved & Low \\
+\textbf{MOON} & Contrastive local learning & Local encoder & Improved & Moderate \\
+\textbf{FedOpt (Adam)} & Server-side adaptive optimizer & Server optimizer state & Improved &
+Low \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{System Heterogeneity and Asynchronous FL}
+\label{sec:async}
+
+Real federated systems exhibit profound system heterogeneity: clients differ in compute
+capability, network bandwidth, battery status, and availability patterns. Synchronous FL, which
+waits for all selected clients before aggregating, is vulnerable to \textbf{stragglers}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\scriptsize]
+
+\node[font=\bfseries\small] at (2.5,3.95) {Synchronous (stragglers)};
+\foreach \i/\len in {1/3.2,2/1.9,3/5.3,4/2.7}{
+    \node[anchor=east] at (-0.15,{3.2-\i*0.65}) {C\i};
+    \fill[blue!35] (0,{3.06-\i*0.65}) rectangle ++(\len,0.22);
+}
+\draw[dashed, red!70!black, thick] (5.3,-0.05) -- (5.3,3.25);
+\node[red!70!black, rotate=90, font=\scriptsize] at (5.38,1.65) {round barrier};
+\node[font=\scriptsize, align=center] at (2.6,-0.75) {idle time $=\max(\text{compute})$};
+
+
+\node[font=\bfseries\small] at (9.7,3.95) {Asynchronous (staleness)};
+\foreach \i/\start/\len in {1/0.0/2.4,2/0.9/1.5,3/0.4/3.9,4/1.7/1.7}{
+    \node[anchor=east] at (6.85,{3.2-\i*0.65}) {C\i};
+    \fill[green!35] ({7.0+\start},{3.06-\i*0.65}) rectangle ++(\len,0.22);
+}
+\node[font=\scriptsize, red!60!black] at (11.25,1.62) {stale};
+\node[font=\scriptsize, align=center] at (9.4,-0.75) {aggregate as updates arrive; no idle time};
+\end{tikzpicture}
+\caption[Synchronous vs.\ asynchronous FL timelines]{Synchronous versus asynchronous FL timelines. Synchrony suffers from stragglers;
+asynchrony trades idle time for update staleness.}
+\label{fig:sync-async}
+\end{figure}
+
+Asynchronous FL allows the server to aggregate updates as they arrive, without waiting for
+stragglers. The challenge is \textbf{staleness}: an update computed on an old global model may
+be outdated by the time it reaches the server. Techniques include weighted aggregation based
+on update age, delay-adaptive learning rates, and buffered schemes \cite{async2026}.
+
+\section{Communication Efficiency}
+\label{sec:communication}
+
+Communication is often the dominant bottleneck in FL. Compression techniques---quantization,
+sparsification, sketching---reduce the size of transmitted updates. However, compression
+interacts poorly with privacy mechanisms and with convergence guarantees. The joint design of
+compression, privacy, and optimization remains an open problem. These tensions are most acute
+on edge and embedded devices, where energy, memory, and connectivity are scarce
+\cite{edgeai2026}; federated TinyML systems illustrate both the promise and the cost of
+aggressive compression \cite{tinyml2026}.
+
+\begin{table}[htbp]
+\centering
+\caption{Communication reduction techniques and their trade-offs.}
+\label{tab:compression}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.9cm}@{}}
+\toprule
+\textbf{Technique} & \textbf{Compression ratio} & \textbf{Accuracy impact} &
+\textbf{Compatible with DP?} & \textbf{Notes} \\
+\midrule
+Quantization (1-bit, \(k\)-bit) & \(32\times\) (1-bit) & Small--moderate &
+Needs care (noise order) & Simple, widely used \\
+Sparsification (top-\(k\)) & \(10\)--\(100\times\) & Small & Needs care &
+Sends only largest updates \\
+Sketching (count-sketch) & \(5\)--\(20\times\) & Small--moderate & Good &
+Preserves inner products \\
+Low-rank (LoRA) & \(100\)--\(1000\times\) & Small (for LLMs) & Good &
+Parameter-efficient \\
+Gradient dropout & Variable & Moderate & Good & Random subset \\
+\bottomrule
+\end{tabular}
+\end{table}
