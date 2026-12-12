@@ -1,0 +1,476 @@
+
+
+\chapter{Privacy and Security: Between Construction and Engineering}
+\label{ch:privacy}
+
+\section{The Privacy Illusion}
+\label{sec:privacy-illusion}
+
+A common misconception holds that FL is inherently privacy-preserving because raw data never
+leaves the client. This is false. Model updates---gradients or weights---are
+information-rich. Gradient inversion attacks can reconstruct training images from shared
+gradients. Membership inference attacks can determine whether a specific record was in a
+client's training set.
+
+\begin{table}[htbp]
+\centering
+\caption{Threat models and corresponding defense mechanisms.}
+\label{tab:threats}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{2.0cm}@{}}
+\toprule
+\textbf{Threat} & \textbf{Attacker} & \textbf{Mechanism} &
+\textbf{Defense} & \textbf{Residual risk} \\
+\midrule
+Gradient inversion & Curious server & Reconstruct data from gradients &
+DP + secure aggregation & Low (with DP) \\
+Membership inference & Curious server & Test if record is in training set &
+DP, regularization & Low--Medium \\
+Property inference & Curious server & Infer data distribution properties &
+DP & Medium \\
+Model poisoning & Malicious client & Inject corrupted updates &
+Robust aggregation & Medium \\
+Backdoor injection & Malicious client & Trigger-pattern poisoning &
+Anomaly detection, clipping & Medium--High \\
+Sybil attack & Adversary & Fake clients to amplify influence &
+Authentication, reputation & Medium \\
+Free-riding & Lazy client & Submit trivial/garbage updates &
+Contribution metrics & Low \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Differential Privacy}
+\label{sec:dp}
+
+Differential Privacy (DP) provides a rigorous formal guarantee: a randomized mechanism \(M\)
+satisfies \((\epsilon,\delta)\)-DP if for any two neighboring datasets, the probability of any
+output event changes by at most \(e^\epsilon\). In FL, DP is implemented through
+\textbf{local DP} (client perturbs update), \textbf{distributed DP} (noise during aggregation
+via secure aggregation), or \textbf{central DP} (trusted server adds noise).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small]
+% axes
+\draw[-{Latex[length=2.5mm]}] (0,0) -- (7.2,0)
+    node[below left, font=\scriptsize] {privacy budget $\varepsilon$ (smaller $=$ stronger)};
+\draw[-{Latex[length=2.5mm]}] (0,0) -- (0,4.8)
+    node[above right, font=\scriptsize] {accuracy};
+
+% non-private baseline
+\fill[gray!70] (0.35,4.45) circle (2.5pt);
+\node[right, font=\scriptsize] at (0.45,4.45) {non-private baseline};
+
+% curve
+\draw[thick, blue!60!black] plot[smooth] coordinates
+    {(0.35,4.45) (1.0,3.55) (1.7,3.2) (2.4,2.9) (3.2,2.62) (4.0,2.4) (4.9,2.22) (5.8,2.08)};
+\node[above right, font=\scriptsize] at (1.0,3.55) {$\varepsilon=8$};
+\node[above right, font=\scriptsize] at (1.7,3.20) {$\varepsilon=4$};
+\node[above right, font=\scriptsize] at (2.4,2.90) {$\varepsilon=2$};
+\node[above right, font=\scriptsize] at (3.2,2.62) {$\varepsilon=1$};
+\node[above right, font=\scriptsize] at (4.0,2.40) {$\varepsilon=0.5$};
+
+\foreach \p in {(0.9,3.42),(1.75,3.05),(2.45,2.68),(3.25,2.40),(4.1,2.19)}{
+    \fill[blue!60!black] \p circle (2.2pt);
+}
+\node[font=\scriptsize, align=center] at (3.6,0.75)
+    {Adaptive noise mechanisms shift the curve outward \cite{privacy2026}.};
+\end{tikzpicture}
+\caption[Privacy--utility trade-off under DP]{Privacy--utility trade-off under differential privacy. Smaller privacy budgets give
+stronger guarantees at the cost of accuracy.}
+\label{fig:dp}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Differential privacy mechanisms in FL: comparison.}
+\label{tab:dp}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.9cm}@{}}
+\toprule
+\textbf{Mechanism} & \textbf{Where noise is added} & \textbf{Trust assumption} &
+\textbf{Utility} & \textbf{Privacy accounting} \\
+\midrule
+Local DP & Client, before upload & No trust in server & Lower (high noise) &
+Simple composition \\
+Distributed DP & During secure aggregation & No trust in server & Better & RDP / zCDP \\
+Central DP & Server, after aggregation & Trusted server & Best &
+RDP / moments accountant \\
+Gaussian Adaptive & Server, adaptive \(\sigma\) & Trusted server & Balanced &
+R\'enyi DP \cite{privacy2026} \\
+Tree Adaptive & Server, hierarchical & Trusted server & Balanced &
+R\'enyi DP \cite{privacy2026} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A 2026 study on COVID-19 detection from medical imaging evaluated three DP mechanisms in a
+federated framework, finding that adaptive noise mechanisms can better balance privacy against
+diagnostic accuracy, achieving \(\epsilon = 3.90\), \(\delta = 10^{-3}\) with R\'enyi DP
+accounting \cite{privacy2026}.
+
+\section{Secure Aggregation and Adversarial Robustness}
+\label{sec:secure-agg}
+
+Secure aggregation protocols use cryptographic techniques (secret sharing, homomorphic
+encryption) to ensure the server learns only the sum of client updates. Malicious clients
+present a different threat: \textbf{poisoning attacks} inject corrupted updates,
+\textbf{backdoors} insert trigger patterns, and \textbf{Sybil attacks} create fake clients.
+Defenses include robust aggregation rules (median, trimmed mean, Krum), anomaly detection, and
+reputation systems.
+
+\section{Fairness: The Third Pillar}
+\label{sec:fairness}
+
+Privacy and utility are not the only normative axes along which federated systems are
+evaluated. Fairness---the requirement that a model's performance not systematically
+disadvantage groups defined by sensitive attributes---has become a third pillar of responsible
+FL. The first design question is \emph{which} attributes are protected. Figure~\ref{fig:sensitive}
+distinguishes single from multiple sensitive attributes and, within each, binary, multivalued,
+and intersectional representations; the choice determines whether group fairness is enforced
+for one protected axis or for their intersections.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{figures/sensitive_attributes-clean.png}
+\caption[Classification of sensitive attributes]{Classification of sensitive attributes: single versus multiple attributes,
+and binary, multivalued, or intersectional encodings.}
+\label{fig:sensitive}
+\end{figure}
+
+The second question is \emph{where} the fairness intervention is applied. Figure~\ref{fig:fair-location}
+distinguishes local (client-side) techniques, global (server-side) techniques, and hybrid
+schemes that combine both. In cross-device FL the local variant is attractive because each
+client can reweight or fine-tune on its own protected groups, whereas cross-silo deployments
+often prefer server-side reweighting during aggregation.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fairness_location-clean.png}
+\caption[Fair FL approaches by location]{Fair FL approaches by location: local (client-side), global (server-side),
+and mixed client--server techniques.}
+\label{fig:fair-location}
+\end{figure}
+
+
+
+Finally, the third question is \emph{when} the intervention occurs. Figure~\ref{fig:fair-stages}
+summarizes the three classical stages: pre-processing (modifying the data before training),
+in-processing (modifying the learning algorithm during training), and post-processing
+(adjusting predictions after training). In federated settings these stages map naturally onto
+client-local data preparation, the local/global optimization loop, and server-side output
+calibration, respectively.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/fairness_stages-clean.png}
+\caption[Approaches for achieving group fairness]{Approaches for achieving group fairness: pre-, in-, and post-processing.}
+\label{fig:fair-stages}
+\end{figure}
+
+Two families of metrics operationalize these choices. \emph{Demographic parity} requires equal
+positive rates across protected groups, whereas \emph{equalized odds} requires equal true- and
+false-positive rates conditioned on the true label; both can be enforced locally, globally, or
+through a Lagrangian penalty added to the aggregation step. The federated setting makes the
+measurement problem harder than the optimization problem: sensitive attributes are often
+missing on most clients, so fairness constraints must be estimated from a small audited subset,
+inferred from correlated features, or learned jointly with the model. Pre-processing is the most
+direct option but also the most invasive, since it rewrites local data; in-processing embeds the
+constraint in each client's objective; post-processing calibrates server outputs and is the least
+intrusive but cannot recover information the model never learned. Recent work therefore treats
+fairness, privacy, and utility as a three-way trade-off rather than as independent objectives.
+Fairness auditing also interacts with privacy: publishing per-group performance statistics can
+itself leak information about small groups, so aggregate reports must be noise-calibrated or
+restricted to sufficiently large cohorts.
+
+
+
+\chapter{Personalization: From Global Models to Client-Specific Models}
+\label{ch:personalization}
+
+\section{The Case for Personalization}
+\label{sec:personalization}
+
+A single global model is a compromise. For a client whose data distribution differs
+substantially from the population average, the global model may perform worse than a model
+trained only on local data. Personalization seeks to resolve this tension, and surveys of the
+area distinguish fine-tuning, regularization, and architecture-based families of methods
+\cite{pfl2026}.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize,
+    box/.style={draw, rounded corners=2pt, align=center, minimum width=2.15cm,
+                minimum height=1.0cm, fill=blue!6}]
+\draw[-{Latex[length=2.5mm]}, thick] (0,2.35) -- (11.8,2.35);
+\node[above left, font=\scriptsize] at (0.1,2.4) {global (one model)};
+\node[above right, font=\scriptsize] at (11.7,2.4) {local (per client)};
+
+\node[box] (b1) at (1.25,1.25) {FedAvg\\shared $w$};
+\node[box] (b2) at (3.45,1.25) {FedProx\\$+\frac{\mu}{2}\lVert w-w^t\rVert^2$};
+\node[box] (b3) at (5.65,1.25) {Meta-learning\\$w_k=\mathrm{adapt}(w_0)$};
+\node[box] (b4) at (7.85,1.25) {Parameter\\decoupling};
+\node[box] (b5) at (10.05,1.25) {Local-only\\training};
+
+\foreach \b in {b1,b2,b3,b4,b5}{
+    \draw[-{Latex[length=1.5mm]}] (\b.north) -- ++(0,0.85);
+}
+\node[font=\scriptsize, align=center] at (5.9,0.28)
+    {$\longleftarrow$ collaboration \hspace{1.6cm} personalization $\longrightarrow$};
+\end{tikzpicture}%
+}
+\caption[Personalization spectrum in FL]{The personalization spectrum in FL, from one shared model to fully local models.}
+\label{fig:personalization}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Personalization strategies: trade-offs summary.}
+\label{tab:personalization}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{2.2cm}@{}}
+\toprule
+\textbf{Strategy} & \textbf{Personalization} & \textbf{Communication} &
+\textbf{Privacy risk} & \textbf{Scalability} \\
+\midrule
+Fine-tuning global model & Low & Low & Low & High \\
+FedProx (\(\mu\) tuned) & Low--Medium & Low & Low & High \\
+Meta-learning (MAML) & Medium & Medium & Medium & Medium \\
+Parameter decoupling & Medium--High & Medium & Medium & High \\
+Clustering (few-for-many \cite{fewformany2026}) & High & Low (\(M\) models) & Low &
+\textbf{High} \\
+Per-client models & Very high & None & High (if shared) & Low \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Few-for-Many Personalization}
+\label{sec:fewformany}
+
+A persistent challenge is scalability. Maintaining a separate model per client is infeasible
+when \(K\) is in the thousands or millions. A 2026 CVPR paper proposes a ``few-for-many''
+formulation: maintain only a small number \(M\) of server models (e.g., \(M=3\)) that
+collectively serve all clients, with each client assigned to the model that performs best on
+its data \cite{fewformany2026}. The authors prove that approximation error diminishes as \(M\)
+increases, and demonstrate that three models can outperform state-of-the-art personalization
+methods across vision, NLP, and medical imaging.
+
+\begin{table}[H]
+\centering
+\caption{Few-for-many personalization results (representative, adapted from
+\cite{fewformany2026}).}
+\label{tab:fewformany}
+\small
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{3.2cm}@{}}
+\toprule
+\textbf{Dataset} & \textbf{Global (FedAvg)} & \textbf{Per-client (local)} &
+\textbf{Few-for-many (\(M=3\))} \\
+\midrule
+CIFAR-10 (non-IID) & 61.2\% & 78.4\% & \textbf{82.1\%} \\
+CIFAR-100 (non-IID) & 42.7\% & 55.3\% & \textbf{59.8\%} \\
+Shakespeare (NLP) & 48.9\% & 52.1\% & \textbf{54.6\%} \\
+Medical imaging & 71.3\% & 80.2\% & \textbf{83.7\%} \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+{\footnotesize\itshape Illustrative values; see \cite{fewformany2026} for the exact
+experimental setup.}
+\end{table}
+
+
+
+\chapter{Critical Assessment and Research Agenda}
+\label{ch:assessment}
+
+\section{The Benchmarking Crisis}
+\label{sec:benchmarks}
+
+The most pressing methodological problem in FL research is the lack of standardized, realistic
+benchmarks.
+
+\begin{table}[htbp]
+\centering
+\caption{Benchmark datasets and their heterogeneity characteristics.}
+\label{tab:benchmarks}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.0cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{2.2cm}@{}}
+\toprule
+\textbf{Dataset} & \textbf{Domain} & \textbf{Clients} &
+\textbf{Heterogeneity type} & \textbf{Realistic?} \\
+\midrule
+MNIST (shards) & Vision & 100--1000 & Label skew (artificial) & \(\times\) Low \\
+CIFAR-10/100 (Dirichlet) & Vision & 10--100 & Label skew (synthetic) & \(\times\) Low \\
+FEMNIST & Vision & 3{,}400 & Writer-based (natural) & \checkmark\ Medium \\
+Shakespeare & NLP & 1{,}000+ & Speaker-based (natural) & \checkmark\ Medium \\
+StackOverflow & NLP & 342{,}000 & User-based (natural) & \checkmark\ Medium \\
+FedISIC2019 & Medical & 6 hospitals & Site-based (natural) & \checkmark\ High \\
+IoT-23 / N-BaIoT & Security & Edge devices & Device-based (natural) & \checkmark\ High \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+{\footnotesize\itshape Recommendation: report the partitioning protocol and a heterogeneity
+metric (e.g., earth-mover distance of label distributions).}
+\end{table}
+
+\section{The Theory--Practice Gap}
+\label{sec:theory-practice}
+
+Theoretical guarantees typically assume idealized conditions: bounded gradients, IID-ish
+heterogeneity, synchronous updates, honest participants. Real systems violate all of these.
+
+\begin{table}[htbp]
+\centering
+\caption{Theory--practice gap in FL.}
+\label{tab:gap}
+\small
+\begin{tabularx}{\textwidth}{@{}XXX@{}}
+\toprule
+\textbf{Assumption in theory} & \textbf{Reality in practice} & \textbf{Consequence} \\
+\midrule
+Bounded gradient dissimilarity & Unbounded heterogeneity & Convergence bounds vacuous \\
+Synchronous rounds & Stragglers, asynchrony & Staleness unaccounted \\
+Honest majority & Sybil, poisoning & Robustness unproven \\
+Full participation & 0.1--1\% sampled & Sampling bias \\
+No compression & Aggressive compression & Convergence destabilized \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Governance and Accountability}
+\label{sec:governance}
+
+As FL moves into healthcare, finance, and critical infrastructure, governance questions become
+unavoidable. Who is accountable when a federated model causes harm? How can regulators audit a
+distributed system? Current FL systems offer few answers. Auditing requires verifiable
+aggregation, zero-knowledge proofs of correct training, and independent auditors---all in
+early stages.
+
+\section{A Prioritized Agenda}
+\label{sec:agenda}
+
+\begin{table}[htbp]
+\centering
+\caption{Research agenda priorities and expected impact.}
+\label{tab:agenda}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{2.8cm}@{}}
+\toprule
+\textbf{Priority} & \textbf{Problem} & \textbf{Needed work} & \textbf{Expected impact} \\
+\midrule
+\textbf{P1. Standardized benchmarks} & Unrealistic evaluation &
+Shared datasets, partitioning protocols, heterogeneity metrics & High (comparability) \\
+\textbf{P2. Joint privacy--compression--optimization} & Separable treatment fails &
+Integrated analysis, theory for realistic protocols & High (deployability) \\
+\textbf{P3. Auditable privacy} & DP unverifiable by clients &
+Verifiable aggregation, ZK proofs, transparency logs & High (trust) \\
+\textbf{P4. Longitudinal deployments} & Few operational studies &
+Published deployment data, failure analyses & Medium--High (maturity) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\chapter{Conclusion}
+\label{ch:conclusion}
+
+Federated Learning began as a practical solution to a specific problem---improving mobile
+keyboards without uploading typing data---and has become a sprawling research enterprise
+touching optimization, privacy, systems, and domain applications. This expansion is a sign of
+vitality but also of fragmentation. The field's foundational insight remains valid:
+centralizing data is neither necessary nor always desirable for collaborative learning. But the
+path from that insight to robust, private, and useful federated systems is longer and more
+intricate than early optimism suggested. The next wave of work extends the paradigm to large
+language models \cite{fllm2024} and to decentralized, graph-based topologies
+\cite{decentralized2026}, while modular meta-frameworks decompose the stack into interchangeable
+components \cite{modular2025}.
+
+The evidence reviewed in this report points to several conclusions. First,
+\textbf{heterogeneity is not a bug to be engineered away but a defining feature of the FL
+problem}. Second, \textbf{privacy is an engineering discipline, not a property that emerges
+automatically from decentralization}. Third, \textbf{the field's maturation depends on
+confronting operational reality}. The next five years will likely see FL move from research
+prototypes to regulated deployments. Whether the field's methods and standards are ready for
+that transition is an open question. This report's assessment is cautiously optimistic: the
+intellectual foundations are sound, the algorithmic toolkit is rich, and the community has
+demonstrated capacity for self-critique. But the gap between what FL can do in a paper and what
+it can do in production remains wide.
+
+
+
+\clearpage
+\addcontentsline{toc}{chapter}{References}
+
+\begingroup
+\small
+\setlength{\itemsep}{2pt}
+\setlength{\parsep}{0pt}
+\setlength{\parskip}{0pt}
+\begin{thebibliography}{99}
+
+\bibitem{mcmahan2017}
+McMahan, B. et al. Communication-Efficient Learning of Deep Networks from Decentralized Data.
+\emph{AISTATS}, 2017.
+
+\bibitem{kairouz2021}
+Kairouz, P. et al. Advances and Open Problems in Federated Learning.
+\emph{Foundations and Trends in Machine Learning}, 2021.
+
+\bibitem{nguyen2026}
+Nguyen, T. et al. From Data Heterogeneity to Convergence: A Data-Centric Review of Federated
+Learning. \emph{arXiv:2606.10595}, 2026.
+
+\bibitem{yang2019}
+Yang, Q. et al. Federated Machine Learning: Concept and Applications.
+\emph{ACM TIST}, 2019.
+
+\bibitem{async2026}
+Efficient Adaptive Asynchronous Federated Learning Based on Differential Privacy.
+\emph{IEEE TDSC}, 2026.
+
+\bibitem{modular2025}
+Modular Federated Learning: A Meta-Framework Perspective. \emph{arXiv:2505.08646}, 2025.
+
+\bibitem{survey2026}
+A Comprehensive Survey of Federated Learning: Privacy, Personalization, and Future Horizons.
+\emph{IEEE}, 2026.
+
+\bibitem{edgeai2026}
+Edge AI, Federated Learning, and IoT: Convergence and Survey. \emph{IEEE}, 2026.
+
+\bibitem{tinyml2026}
+Designing resilient IoT and Edge Computing with federated tinyML.
+\emph{Journal of Systems Architecture}, 2026.
+
+\bibitem{decentralized2026}
+Decentralized Vertical Federated Learning via Graph-Based Learning Consensus.
+\emph{IEEE LCN}, 2026.
+
+\bibitem{privacy2026}
+Privacy-preserving federated learning with optimized ensemble weighting and knowledge
+distillation for COVID-19 detection. \emph{Nature Scientific Reports}, 2026.
+
+\bibitem{fewformany2026}
+Few-for-Many Personalized Federated Learning. \emph{CVPR}, 2026.
+
+\bibitem{fllm2024}
+Federated Large Language Models: Current Progress and Future Directions.
+\emph{arXiv:2409.15723}, 2024.
+
+\bibitem{pfl2026}
+A Survey on Personalized Federated Learning Algorithms. \emph{IEEE}, 2026.
+
+\end{thebibliography}
+\endgroup
+
+\end{document}
